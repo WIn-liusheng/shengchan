@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>生产数据统计工具 · 图表增强版（含DIP）</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --primary-dark: #1557b0;
+            --bg: #f0f4f8;
+            --card: #ffffff;
+            --border: #dde4ed;
+            --text: #2c3e50;
+            --text-secondary: #5a6c7d;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --shadow: 0 1px 4px rgba(0,0,0,0.06);
+            --radius: 10px;
+            --transition: 0.2s ease;
+            --font-mono: 'SF Mono','Cascadia Code','Consolas',monospace;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: var(--bg); color: var(--text); line-height:1.6; min-height:100vh; }
+        .app-header { background: var(--card); border-bottom:1px solid var(--border); padding:12px 20px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; position:sticky; top:0; z-index:100; box-shadow: var(--shadow); }
+        .app-header .logo { font-size:1.25rem; font-weight:700; color:var(--primary); white-space:nowrap; letter-spacing:-0.3px; }
+        .app-header .logo span { color: var(--text-secondary); font-weight:400; font-size:0.85rem; margin-left:4px; }
+        .nav-tabs { display:flex; gap:4px; flex-wrap:wrap; margin-left:auto; }
+        .nav-tab { padding:8px 16px; border-radius:20px; border:1px solid transparent; background:transparent; cursor:pointer; font-size:0.9rem; font-weight:500; color:var(--text-secondary); transition:var(--transition); white-space:nowrap; user-select:none; }
+        .nav-tab:hover { background:#f1f5f9; color:var(--text); }
+        .nav-tab.active { background:var(--primary); color:#fff; border-color:var(--primary); font-weight:600; }
+        .container { max-width:1300px; margin:0 auto; padding:16px 20px; }
+        .card { background:var(--card); border-radius:var(--radius); padding:20px 22px; margin-bottom:16px; box-shadow:var(--shadow); border:1px solid var(--border); }
+        .card-title { font-size:1rem; font-weight:700; margin-bottom:14px; color:var(--text); display:flex; align-items:center; gap:8px; }
+        .card-title::before { content:''; width:4px; height:18px; background:var(--primary); border-radius:2px; }
+        .form-row { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-bottom:10px; }
+        .form-group { display:flex; flex-direction:column; gap:4px; }
+        .form-group label { font-size:0.8rem; font-weight:600; color:var(--text-secondary); white-space:nowrap; }
+        .form-group input, .form-group select { padding:9px 12px; border:1.5px solid var(--border); border-radius:7px; font-size:0.9rem; font-family:inherit; background:#fafbfc; transition:var(--transition); min-width:90px; color:var(--text); }
+        .form-group input:focus, .form-group select:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(26,115,232,0.1); background:#fff; }
+        .btn { padding:9px 18px; border-radius:7px; border:none; cursor:pointer; font-weight:600; font-size:0.9rem; font-family:inherit; transition:var(--transition); white-space:nowrap; display:inline-flex; align-items:center; gap:6px; user-select:none; }
+        .btn-primary { background:var(--primary); color:#fff; }
+        .btn-primary:hover { background:var(--primary-dark); }
+        .btn-outline { background:#fff; border:1.5px solid var(--border); color:var(--text); }
+        .btn-outline:hover { background:#f8fafc; border-color:#c4cdd6; }
+        .btn-danger { background:#fff; border:1.5px solid #fecaca; color:var(--danger); }
+        .btn-danger:hover { background:#fef2f2; border-color:#f87171; }
+        .btn-sm { padding:5px 11px; font-size:0.8rem; border-radius:5px; }
+        .btn-xs { padding:3px 8px; font-size:0.72rem; border-radius:4px; }
+        table { width:100%; border-collapse:collapse; font-size:0.85rem; }
+        table th, table td { padding:10px 10px; text-align:center; border-bottom:1px solid var(--border); white-space:nowrap; }
+        table th { background:#f8fafc; font-weight:700; color:var(--text-secondary); font-size:0.78rem; text-transform:uppercase; letter-spacing:0.3px; position:sticky; top:0; }
+        table tbody tr { transition:var(--transition); }
+        table tbody tr:hover { background:#f8faff; }
+        .badge { display:inline-block; padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600; }
+        .badge-success { background:#d1fae5; color:#065f46; }
+        .badge-warning { background:#fef3c7; color:#92400e; }
+        .badge-danger { background:#fee2e2; color:#991b1b; }
+        .badge-info { background:#dbeafe; color:#1e40af; }
+        .section-name { font-weight:700; color:var(--primary); background:#eef4ff; padding:2px 8px; border-radius:4px; font-size:0.78rem; }
+        .empty-state { text-align:center; padding:40px 20px; color:var(--text-secondary); }
+        .empty-state .icon { font-size:3rem; margin-bottom:10px; opacity:0.5; }
+        .tag { display:inline-block; background:#eef2f7; color:var(--text-secondary); padding:3px 8px; border-radius:4px; font-size:0.73rem; margin:2px; cursor:default; }
+        .tag.removable { cursor:pointer; transition:var(--transition); }
+        .tag.removable:hover { background:#fee2e2; color:#991b1b; }
+        .defect-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px; background:#f9fafb; padding:6px 10px; border-radius:6px; }
+        .defect-row select, .defect-row input { padding:6px 10px; border:1.5px solid var(--border); border-radius:5px; font-size:0.85rem; font-family:inherit; background:#fff; }
+        .defect-row input { width:80px; }
+        .summary-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:10px; margin-bottom:14px; }
+        .summary-item { background:#f8fafc; border-radius:8px; padding:12px; text-align:center; border:1px solid var(--border); }
+        .summary-item .value { font-size:1.5rem; font-weight:700; color:var(--primary); }
+        .summary-item .label { font-size:0.75rem; color:var(--text-secondary); margin-top:2px; }
+        .charts-row { display:flex; flex-wrap:wrap; gap:16px; margin-top:16px; }
+        .chart-box { flex:1 1 320px; background:#fafbfc; border-radius:12px; padding:14px; border:1px solid var(--border); position:relative; }
+        .chart-box canvas { width:100% !important; height:auto !important; max-height:280px; }
+        .toast { position:fixed; top:20px; right:20px; z-index:999; padding:12px 20px; border-radius:8px; color:#fff; font-weight:600; font-size:0.9rem; animation:slideIn 0.3s ease; box-shadow:0 4px 15px rgba(0,0,0,0.2); }
+        .toast-success { background:#10b981; }
+        .toast-error { background:#ef4444; }
+        @keyframes slideIn { from { transform:translateX(120%); opacity:0; } to { transform:translateX(0); opacity:1; } }
+        .tab-content { display:none; }
+        .tab-content.active { display:block; }
+        .inline-flex { display:inline-flex; align-items:center; gap:6px; }
+        .divider { border:none; border-top:1px dashed var(--border); margin:10px 0; }
+        .text-sm { font-size:0.8rem; color:var(--text-secondary); }
+        .highlight-num { font-family:var(--font-mono); font-weight:700; font-size:1rem; }
+        @media (max-width:768px) {
+            .app-header { padding:10px 12px; gap:8px; }
+            .nav-tab { padding:6px 11px; font-size:0.78rem; border-radius:16px; }
+            .container { padding:10px 8px; }
+            .card { padding:14px 10px; }
+            table { font-size:0.72rem; }
+            table th, table td { padding:6px 4px; }
+            .form-row { gap:6px; }
+            .form-group input, .form-group select { padding:7px 8px; font-size:0.8rem; min-width:60px; }
+            .btn { padding:7px 12px; font-size:0.8rem; }
+            .defect-row { gap:4px; padding:4px 6px; }
+            .defect-row select { font-size:0.75rem; padding:5px 6px; }
+            .defect-row input { width:55px; font-size:0.75rem; padding:5px 6px; }
+            .summary-grid { grid-template-columns:repeat(3,1fr); gap:6px; }
+            .summary-item .value { font-size:1.2rem; }
+            .charts-row { flex-direction:column; }
+        }
+        @media (max-width:400px) {
+            .nav-tab { padding:5px 8px; font-size:0.7rem; border-radius:14px; }
+            .summary-grid { grid-template-columns:repeat(2,1fr); }
+        }
+    </style>
+</head>
+<body>
+<div id="toastContainer"></div>
+<header class="app-header">
+    <div class="logo">📊 生产数据统计<span>| SMT·DIP·调焦·组装·包装</span></div>
+    <nav class="nav-tabs" id="navTabs">
+        <button class="nav-tab active" data-tab="tab-entry">📝 数据录入</button>
+        <button class="nav-tab" data-tab="tab-view">📋 数据查看</button>
+        <button class="nav-tab" data-tab="tab-models">⚙️ 机型管理</button>
+        <button class="nav-tab" data-tab="tab-reasons">🏷️ 不良原因</button>
+    </nav>
+</header>
+
+<div class="container">
+    <!-- 数据录入页 -->
+    <div class="tab-content active" id="tab-entry">
+        <div class="card">
+            <div class="card-title">每日生产数据录入</div>
+            <div class="form-row">
+                <div class="form-group"><label>📅 日期</label><input type="date" id="entryDate"></div>
+                <div class="form-group">
+                    <label>🏭 工段</label>
+                    <select id="entrySection">
+                        <option value="">请选择工段</option>
+                        <option value="SMT白班">SMT白班</option>
+                        <option value="SMT夜班">SMT夜班</option>
+                        <option value="DIP">DIP</option>
+                        <option value="调焦">调焦</option>
+                        <option value="组装">组装</option>
+                        <option value="包装">包装</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>📱 机型</label><select id="entryModel"><option value="">请先选择工段</option></select></div>
+                <div class="form-group"><label>📦 投入数</label><input type="number" id="entryInputQty" placeholder="投入数量" min="0" value="0" style="width:110px;"></div>
+                <button class="btn btn-outline btn-sm" onclick="addDefectRow()">➕ 不良原因</button>
+            </div>
+            <div id="defectRowsContainer" style="margin-top:8px;"></div>
+            <div class="form-row" style="margin-top:8px;"><span class="text-sm" id="defectTotalHint">不良总数：<b>0</b> | 直通率：<b>100.00%</b></span></div>
+            <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-primary" onclick="submitEntry()">✅ 保存数据</button>
+                <button class="btn btn-outline btn-sm" onclick="resetEntryForm()">🔄 重置表单</button>
+            </div>
+            <div class="divider"></div>
+            <div class="text-sm">💡 提示：保存后可在「数据查看」中查看日/周/月/季度/年汇总。不良原因为0条时，表示全部合格。</div>
+        </div>
+        <div class="card">
+            <div class="card-title">📋 今日已录入记录</div>
+            <div id="todayEntriesTable" style="overflow-x:auto;"><div class="empty-state"><div class="icon">📭</div>暂无今日录入数据</div></div>
+        </div>
+    </div>
+
+    <!-- 数据查看页（含图表） -->
+    <div class="tab-content" id="tab-view">
+        <div class="card">
+            <div class="card-title">数据汇总查询</div>
+            <div class="form-row">
+                <div class="form-group"><label>📊 汇总粒度</label><select id="viewGranularity" onchange="onGranularityChange()"><option value="day">日</option><option value="week">周</option><option value="month">月</option><option value="quarter">季度</option><option value="year">年</option></select></div>
+                <div class="form-group" id="viewDateGroup"><label>📅 选择日期</label><input type="date" id="viewDate" onchange="refreshViewTable()"></div>
+                <div class="form-group" id="viewWeekGroup" style="display:none;"><label>📅 选择周</label><input type="week" id="viewWeek" onchange="refreshViewTable()"></div>
+                <div class="form-group" id="viewMonthGroup" style="display:none;"><label>📅 选择月</label><input type="month" id="viewMonth" onchange="refreshViewTable()"></div>
+                <div class="form-group" id="viewQuarterGroup" style="display:none;"><label>📅 选择季度</label><select id="viewQuarter" onchange="refreshViewTable()"><option value="2026-Q1">2026年 Q1</option><option value="2026-Q2">2026年 Q2</option><option value="2026-Q3">2026年 Q3</option><option value="2026-Q4">2026年 Q4</option></select></div>
+                <div class="form-group" id="viewYearGroup" style="display:none;"><label>📅 选择年</label><select id="viewYear" onchange="refreshViewTable()"><option value="2025">2025年</option><option value="2026" selected>2026年</option><option value="2027">2027年</option></select></div>
+                <div class="form-group">
+                    <label>🏭 工段筛选</label>
+                    <select id="viewSectionFilter" onchange="refreshViewTable()">
+                        <option value="all">全部工段</option>
+                        <option value="SMT白班">SMT白班</option>
+                        <option value="SMT夜班">SMT夜班</option>
+                        <option value="DIP">DIP</option>
+                        <option value="调焦">调焦</option>
+                        <option value="组装">组装</option>
+                        <option value="包装">包装</option>
+                    </select>
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="refreshViewTable()">🔍 查询</button>
+                <button class="btn btn-outline btn-sm" onclick="exportViewCSV()">📥 导出CSV</button>
+            </div>
+            <div class="summary-grid" id="viewSummaryGrid"></div>
+            <div class="charts-row" id="chartsContainer">
+                <div class="chart-box"><div class="card-title" style="margin-bottom:6px;">📊 机型直通率对比</div><canvas id="chartYield" width="400" height="200"></canvas></div>
+                <div class="chart-box"><div class="card-title" style="margin-bottom:6px;">🥧 不良原因分布</div><canvas id="chartDefectPie" width="400" height="200"></canvas></div>
+            </div>
+            <div style="overflow-x:auto; max-height:55vh;" id="viewTableContainer"><div class="empty-state"><div class="icon">📭</div>请选择查询条件后点击查询</div></div>
+        </div>
+    </div>
+
+    <!-- 机型管理页 -->
+    <div class="tab-content" id="tab-models">
+        <div class="card">
+            <div class="card-title">机型管理（按工段）</div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>🏭 工段</label>
+                    <select id="modelSectionSelect" onchange="refreshModelList()">
+                        <option value="SMT白班">SMT白班</option>
+                        <option value="SMT夜班">SMT夜班</option>
+                        <option value="DIP">DIP</option>
+                        <option value="调焦">调焦</option>
+                        <option value="组装">组装</option>
+                        <option value="包装">包装</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>📱 新机型名称</label><input type="text" id="newModelName" placeholder="输入机型名称" style="width:180px;"></div>
+                <button class="btn btn-primary btn-sm" onclick="addModel()">➕ 添加机型</button>
+            </div>
+            <div id="modelListContainer" style="margin-top:10px;"><div class="empty-state"><div class="icon">📭</div>加载中...</div></div>
+        </div>
+    </div>
+
+    <!-- 不良原因管理页 -->
+    <div class="tab-content" id="tab-reasons">
+        <div class="card">
+            <div class="card-title">不良原因管理（全局）</div>
+            <div class="form-row">
+                <div class="form-group"><label>🏷️ 新不良原因</label><input type="text" id="newReasonName" placeholder="输入不良原因" style="width:200px;"></div>
+                <button class="btn btn-primary btn-sm" onclick="addReason()">➕ 添加</button>
+            </div>
+            <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:6px;" id="reasonTagsContainer"><span class="text-sm">加载中...</span></div>
+            <div class="text-sm" style="margin-top:8px;">💡 点击标签可删除（至少保留1个）</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ========== 存储与配置 ==========
+        const STORAGE_KEY_MODELS = 'prod_models';
+        const STORAGE_KEY_REASONS = 'prod_reasons';
+        const STORAGE_KEY_DAILY = 'prod_daily_data';
+        // 增加 DIP 工段
+        const SECTIONS = ['SMT白班', 'SMT夜班', 'DIP', '调焦', '组装', '包装'];
+        const DEFAULT_REASONS = ['虚焊','偏移','少件','错件','极性反','桥连','冷焊','元件破损','引脚翘起','异物'];
+
+        let chartYieldInstance = null;
+        let chartDefectPieInstance = null;
+
+        // 注册图表数据标签插件（柱状图显示百分比，饼图显示数量）
+        if (typeof Chart !== 'undefined') {
+            Chart.register({
+                id: 'customDataLabels',
+                afterDraw(chart) {
+                    const { ctx, data, scales } = chart;
+                    if (!data || !data.datasets || data.datasets.length === 0) return;
+                    ctx.save();
+                    ctx.font = 'bold 11px "PingFang SC", "Microsoft YaHei", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    if (chart.config.type === 'bar') {
+                        const meta = chart.getDatasetMeta(0);
+                        meta.data.forEach((bar, i) => {
+                            const value = data.datasets[0].data[i];
+                            if (value === undefined || value === null) return;
+                            ctx.fillStyle = '#1e293b';
+                            ctx.fillText(value.toFixed(1) + '%', bar.x, bar.y - 8);
+                        });
+                    } else if (chart.config.type === 'pie') {
+                        const meta = chart.getDatasetMeta(0);
+                        meta.data.forEach((arc, i) => {
+                            const value = data.datasets[0].data[i];
+                            if (!value) return;
+                            const angle = (arc.startAngle + arc.endAngle) / 2;
+                            const radius = arc.outerRadius * 0.7;
+                            const x = arc.x + Math.cos(angle) * radius;
+                            const y = arc.y + Math.sin(angle) * radius;
+                            ctx.fillStyle = '#ffffff';
+                            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+                            ctx.shadowBlur = 3;
+                            ctx.fillText(value, x, y);
+                            ctx.shadowColor = 'transparent';
+                            ctx.shadowBlur = 0;
+                        });
+                    }
+                    ctx.restore();
+                }
+            });
+        }
+
+        function getStorage(key, defaultValue) { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : defaultValue; } catch(e) { return defaultValue; } }
+        function setStorage(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+
+        function getModels() {
+            const stored = getStorage(STORAGE_KEY_MODELS, null);
+            if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+                SECTIONS.forEach(s => { if (!stored[s]) stored[s] = []; });
+                return stored;
+            }
+            const init = {};
+            SECTIONS.forEach(s => { init[s] = []; });
+            const defaults = {
+                'SMT白班': ['机型-A01','机型-A02','机型-A03','机型-A04','机型-A05','机型-A06','机型-A07','机型-A08','机型-A09','机型-A10'],
+                'SMT夜班': ['机型-B01','机型-B02','机型-B03','机型-B04','机型-B05','机型-B06','机型-B07','机型-B08','机型-B09','机型-B10'],
+                'DIP': ['机型-F01','机型-F02','机型-F03','机型-F04','机型-F05','机型-F06','机型-F07','机型-F08','机型-F09','机型-F10'],
+                '调焦': ['机型-C01','机型-C02','机型-C03','机型-C04','机型-C05','机型-C06','机型-C07','机型-C08','机型-C09','机型-C10'],
+                '组装': ['机型-D01','机型-D02','机型-D03','机型-D04','机型-D05','机型-D06','机型-D07','机型-D08','机型-D09','机型-D10'],
+                '包装': ['机型-E01','机型-E02','机型-E03','机型-E04','机型-E05','机型-E06','机型-E07','机型-E08','机型-E09','机型-E10']
+            };
+            SECTIONS.forEach(s => { init[s] = defaults[s] || []; });
+            setStorage(STORAGE_KEY_MODELS, init);
+            return init;
+        }
+        function getReasons() {
+            const stored = getStorage(STORAGE_KEY_REASONS, null);
+            if (stored && Array.isArray(stored) && stored.length > 0) return stored;
+            setStorage(STORAGE_KEY_REASONS, DEFAULT_REASONS);
+            return [...DEFAULT_REASONS];
+        }
+        function getDailyData() { return getStorage(STORAGE_KEY_DAILY, []); }
+        function saveDailyData(data) { setStorage(STORAGE_KEY_DAILY, data); }
+        function generateId() { return 'd_' + Date.now() + '_' + Math.random().toString(36).slice(2,8); }
+        function formatDate(d) { if(!d) return ''; const p=d.split('-'); return p[0]+'年'+parseInt(p[1])+'月'+parseInt(p[2])+'日'; }
+        function getWeekRange(year, weekNum) {
+            const jan4 = new Date(year,0,4); const jan4Day = jan4.getDay()||7;
+            const firstMonday = new Date(jan4); firstMonday.setDate(jan4.getDate()-(jan4Day-1));
+            const ws = new Date(firstMonday); ws.setDate(firstMonday.getDate()+(weekNum-1)*7);
+            const we = new Date(ws); we.setDate(ws.getDate()+6);
+            const fmt = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+            return { start: fmt(ws), end: fmt(we), label: `${year}年 第${weekNum}周 (${fmt(ws)} ~ ${fmt(we)})` };
+        }
+        function getISOWeek(dateStr) {
+            const d = new Date(dateStr+'T00:00:00'); const dayNum = d.getUTCDay()||7;
+            d.setUTCDate(d.getUTCDate()+4-dayNum);
+            const yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
+            const weekNo = Math.ceil(((d - yearStart)/86400000 + 1)/7);
+            return { year: d.getUTCFullYear(), week: weekNo };
+        }
+        function showToast(msg, type='success') {
+            const c = document.getElementById('toastContainer');
+            const t = document.createElement('div'); t.className='toast toast-'+type; t.textContent=msg;
+            c.appendChild(t); setTimeout(()=>t.remove(),2500);
+        }
+
+        // ========== 标签页 ==========
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('active'));
+            document.querySelectorAll('.nav-tab').forEach(e=>e.classList.remove('active'));
+            document.getElementById('tab-'+tabName)?.classList.add('active');
+            document.querySelector(`[data-tab="tab-${tabName}"]`)?.classList.add('active');
+            if(tabName==='view') refreshViewTable();
+            if(tabName==='models') refreshModelList();
+            if(tabName==='reasons') refreshReasonTags();
+            if(tabName==='entry') refreshTodayEntries();
+        }
+        document.getElementById('navTabs').addEventListener('click', e => {
+            const btn = e.target.closest('.nav-tab'); if(!btn) return;
+            switchTab(btn.dataset.tab.replace('tab-',''));
+        });
+
+        // ========== 录入逻辑 ==========
+        function getEntryDefects() {
+            const rows = document.querySelectorAll('#defectRowsContainer .defect-row');
+            const defects = [];
+            rows.forEach(row => {
+                const sel = row.querySelector('.defect-reason-select');
+                const inp = row.querySelector('.defect-count-input');
+                if(sel && inp && sel.value && parseInt(inp.value)>0) defects.push({reason:sel.value, count:parseInt(inp.value)});
+            });
+            return defects;
+        }
+        function updateDefectTotalHint() {
+            const defects = getEntryDefects();
+            const total = defects.reduce((s,d)=>s+d.count,0);
+            const input = parseInt(document.getElementById('entryInputQty').value)||0;
+            const rate = input>0 ? ((input-total)/input*100) : 100;
+            document.getElementById('defectTotalHint').innerHTML = `不良总数：<b>${total}</b> | 直通率：<b>${Math.max(0,rate).toFixed(2)}%</b>`;
+        }
+        function addDefectRow(reason='', count='') {
+            const container = document.getElementById('defectRowsContainer');
+            const reasons = getReasons();
+            const row = document.createElement('div'); row.className='defect-row';
+            row.innerHTML = `<select class="defect-reason-select" onchange="updateDefectTotalHint()"><option value="">选择不良原因</option>${reasons.map(r=>`<option value="${r}" ${r===reason?'selected':''}>${r}</option>`).join('')}</select>
+                <input type="number" class="defect-count-input" value="${count}" min="0" placeholder="数量" oninput="updateDefectTotalHint()" style="width:70px;">
+                <button class="btn btn-danger btn-xs" onclick="this.closest('.defect-row').remove();updateDefectTotalHint();">✕</button>`;
+            container.appendChild(row);
+            updateDefectTotalHint();
+        }
+        function resetEntryForm() {
+            document.getElementById('entryDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('entrySection').value='';
+            document.getElementById('entryModel').innerHTML='<option value="">请先选择工段</option>';
+            document.getElementById('entryInputQty').value='0';
+            document.getElementById('defectRowsContainer').innerHTML='';
+            updateDefectTotalHint();
+        }
+        document.getElementById('entrySection').addEventListener('change', function(){
+            const sec = this.value;
+            const sel = document.getElementById('entryModel');
+            sel.innerHTML = '<option value="">请选择机型</option>';
+            if(sec) { (getModels()[sec]||[]).forEach(m=> sel.innerHTML+=`<option value="${m}">${m}</option>`); }
+        });
+        document.getElementById('entryInputQty').addEventListener('input', updateDefectTotalHint);
+        function submitEntry() {
+            const date = document.getElementById('entryDate').value;
+            const section = document.getElementById('entrySection').value;
+            const model = document.getElementById('entryModel').value;
+            const inputQty = parseInt(document.getElementById('entryInputQty').value)||0;
+            const defects = getEntryDefects();
+            const totalDefects = defects.reduce((s,d)=>s+d.count,0);
+            if(!date){ showToast('请选择日期','error'); return; }
+            if(!section){ showToast('请选择工段','error'); return; }
+            if(!model){ showToast('请选择机型','error'); return; }
+            if(inputQty<=0){ showToast('投入数必须大于0','error'); return; }
+            if(totalDefects>inputQty){ showToast('不良总数不能超过投入数','error'); return; }
+            const allData = getDailyData();
+            const idx = allData.findIndex(d=>d.date===date && d.section===section && d.model===model);
+            defects.sort((a,b)=>b.count-a.count);
+            const entry = {
+                id: idx>=0 ? allData[idx].id : generateId(),
+                date, section, model, inputQty, defects, totalDefects,
+                yieldRate: inputQty>0 ? parseFloat(((inputQty-totalDefects)/inputQty*100).toFixed(2)) : 100,
+                top1: defects[0]?.reason||'', top1Count: defects[0]?.count||0,
+                top2: defects[1]?.reason||'', top2Count: defects[1]?.count||0,
+                top3: defects[2]?.reason||'', top3Count: defects[2]?.count||0,
+            };
+            if(idx>=0){ allData[idx]=entry; showToast('✅ 已更新已有记录'); }
+            else { allData.push(entry); showToast('✅ 数据保存成功'); }
+            saveDailyData(allData);
+            refreshTodayEntries();
+            resetEntryForm();
+        }
+        function refreshTodayEntries() {
+            const today = new Date().toISOString().split('T')[0];
+            const data = getDailyData().filter(d=>d.date===today);
+            const container = document.getElementById('todayEntriesTable');
+            if(!data.length){ container.innerHTML='<div class="empty-state"><div class="icon">📭</div>暂无今日录入数据</div>'; return; }
+            let html = '<table><thead><tr><th>工段</th><th>机型</th><th>投入数</th><th>不良数</th><th>直通率</th><th>TOP1</th><th>TOP2</th><th>TOP3</th><th>操作</th></tr></thead><tbody>';
+            data.forEach(d=>{
+                const cls = d.yieldRate>=98?'badge-success':d.yieldRate>=90?'badge-warning':'badge-danger';
+                html+=`<tr><td><span class="section-name">${d.section}</span></td><td>${d.model}</td><td class="highlight-num">${d.inputQty}</td><td class="highlight-num">${d.totalDefects}</td><td><span class="badge ${cls}">${d.yieldRate.toFixed(2)}%</span></td><td>${d.top1?d.top1+'('+d.top1Count+')':'-'}</td><td>${d.top2?d.top2+'('+d.top2Count+')':'-'}</td><td>${d.top3?d.top3+'('+d.top3Count+')':'-'}</td><td><button class="btn btn-danger btn-xs" onclick="deleteEntry('${d.id}')">🗑️</button></td></tr>`;
+            });
+            html+='</tbody></table>'; container.innerHTML=html;
+        }
+        function deleteEntry(id) {
+            if(!confirm('确定删除该记录吗？')) return;
+            let data = getDailyData().filter(d=>d.id!==id);
+            saveDailyData(data); refreshTodayEntries(); showToast('已删除');
+        }
+
+        // ========== 数据查看（含图表） ==========
+        function onGranularityChange() {
+            const g = document.getElementById('viewGranularity').value;
+            document.getElementById('viewDateGroup').style.display = g==='day'?'':'none';
+            document.getElementById('viewWeekGroup').style.display = g==='week'?'':'none';
+            document.getElementById('viewMonthGroup').style.display = g==='month'?'':'none';
+            document.getElementById('viewQuarterGroup').style.display = g==='quarter'?'':'none';
+            document.getElementById('viewYearGroup').style.display = g==='year'?'':'none';
+            const today = new Date().toISOString().split('T')[0];
+            if(g==='day') document.getElementById('viewDate').value = today;
+            if(g==='week') { const iso = getISOWeek(today); document.getElementById('viewWeek').value = iso.year+'-W'+String(iso.week).padStart(2,'0'); }
+            if(g==='month') document.getElementById('viewMonth').value = today.slice(0,7);
+            refreshViewTable();
+        }
+        function getViewDateRange() {
+            const g = document.getElementById('viewGranularity').value;
+            if(g==='day'){ const d=document.getElementById('viewDate').value; return {start:d,end:d,label:formatDate(d)}; }
+            if(g==='week'){
+                const val=document.getElementById('viewWeek').value; if(!val) return null;
+                const [y,w]=val.split('-W'); return getWeekRange(parseInt(y),parseInt(w));
+            }
+            if(g==='month'){
+                const val=document.getElementById('viewMonth').value; if(!val) return null;
+                const [y,m]=val.split('-').map(Number);
+                const lastDay = new Date(y,m,0).getDate();
+                return {start:val+'-01', end:val+'-'+String(lastDay).padStart(2,'0'), label:`${y}年${m}月`};
+            }
+            if(g==='quarter'){
+                const val=document.getElementById('viewQuarter').value; if(!val) return null;
+                const [y,q]=val.split('-'); const year=parseInt(y), qn=parseInt(q.replace('Q',''));
+                const sm = (qn-1)*3+1, em = sm+2;
+                const lastDay = new Date(year,em,0).getDate();
+                return {start:`${year}-${String(sm).padStart(2,'0')}-01`, end:`${year}-${String(em).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`, label:`${year}年 ${q}`};
+            }
+            if(g==='year'){
+                const val=document.getElementById('viewYear').value; if(!val) return null;
+                return {start:val+'-01-01', end:val+'-12-31', label:val+'年'};
+            }
+            return null;
+        }
+        function destroyCharts() {
+            if(chartYieldInstance){ chartYieldInstance.destroy(); chartYieldInstance=null; }
+            if(chartDefectPieInstance){ chartDefectPieInstance.destroy(); chartDefectPieInstance=null; }
+        }
+        function renderCharts(rows) {
+            destroyCharts();
+            if(!rows || rows.length===0) return;
+            // 直通率柱状图
+            const labels = rows.map(r=>r.model+' ('+r.section+')');
+            const yieldData = rows.map(r=>r.yieldRate);
+            const ctx1 = document.getElementById('chartYield').getContext('2d');
+            chartYieldInstance = new Chart(ctx1, {
+                type:'bar',
+                data:{
+                    labels,
+                    datasets:[{
+                        label:'直通率 (%)',
+                        data: yieldData,
+                        backgroundColor: yieldData.map(v=>v>=98?'#10b981':v>=90?'#f59e0b':'#ef4444'),
+                        borderRadius:6
+                    }]
+                },
+                options:{
+                    responsive:true,
+                    maintainAspectRatio:true,
+                    plugins:{ legend:{display:false} },
+                    scales:{
+                        y:{
+                            beginAtZero:false,
+                            min: Math.max(0, Math.min(...yieldData)-4),
+                            max: 105,
+                            ticks:{ callback:v=>v+'%' }
+                        }
+                    }
+                }
+            });
+            // 不良原因饼图
+            const defectMap = {};
+            rows.forEach(r=>{ Object.entries(r.defectMap).forEach(([k,v])=>{ defectMap[k]=(defectMap[k]||0)+v; }); });
+            const entries = Object.entries(defectMap).sort((a,b)=>b[1]-a[1]);
+            if(entries.length===0) return;
+            const colors = ['#ef4444','#f59e0b','#3b82f6','#8b5cf6','#10b981','#ec4899','#06b6d4','#f97316','#84cc16','#6366f1'];
+            const ctx2 = document.getElementById('chartDefectPie').getContext('2d');
+            chartDefectPieInstance = new Chart(ctx2, {
+                type:'pie',
+                data:{
+                    labels: entries.map(e=>e[0]),
+                    datasets:[{
+                        data: entries.map(e=>e[1]),
+                        backgroundColor: entries.map((_,i)=>colors[i%colors.length])
+                    }]
+                },
+                options:{ responsive:true, maintainAspectRatio:true }
+            });
+        }
+        function refreshViewTable() {
+            const range = getViewDateRange();
+            const sectionFilter = document.getElementById('viewSectionFilter').value;
+            const container = document.getElementById('viewTableContainer');
+            const summaryGrid = document.getElementById('viewSummaryGrid');
+            if(!range){ container.innerHTML='<div class="empty-state"><div class="icon">📭</div>请选择查询条件后点击查询</div>'; summaryGrid.innerHTML=''; destroyCharts(); return; }
+            const allData = getDailyData();
+            const filtered = allData.filter(d=>{
+                if(d.date<range.start || d.date>range.end) return false;
+                if(sectionFilter!=='all' && d.section!==sectionFilter) return false;
+                return true;
+            });
+            if(!filtered.length){
+                container.innerHTML=`<div class="empty-state"><div class="icon">📭</div>「${range.label}」无数据记录</div>`;
+                summaryGrid.innerHTML=''; destroyCharts(); return;
+            }
+            const groups = {};
+            filtered.forEach(d=>{
+                const key = d.section+'|||'+d.model;
+                if(!groups[key]) groups[key]={section:d.section, model:d.model, totalInput:0, totalDefects:0, defectMap:{}};
+                groups[key].totalInput += d.inputQty;
+                groups[key].totalDefects += d.totalDefects;
+                d.defects.forEach(def=>{ groups[key].defectMap[def.reason] = (groups[key].defectMap[def.reason]||0)+def.count; });
+            });
+            const rows = Object.values(groups).map(g=>{
+                const sorted = Object.entries(g.defectMap).sort((a,b)=>b[1]-a[1]);
+                return {
+                    ...g,
+                    yieldRate: g.totalInput>0 ? parseFloat(((g.totalInput-g.totalDefects)/g.totalInput*100).toFixed(2)) : 100,
+                    top1: sorted[0]?.[0]||'', top1Count: sorted[0]?.[1]||0,
+                    top2: sorted[1]?.[0]||'', top2Count: sorted[1]?.[1]||0,
+                    top3: sorted[2]?.[0]||'', top3Count: sorted[2]?.[1]||0,
+                };
+            });
+            const order = {}; SECTIONS.forEach((s,i)=>order[s]=i);
+            rows.sort((a,b)=>(order[a.section]??99)-(order[b.section]??99) || a.model.localeCompare(b.model));
+
+            const totalInput = rows.reduce((s,r)=>s+r.totalInput,0);
+            const totalDef = rows.reduce((s,r)=>s+r.totalDefects,0);
+            const grandYield = totalInput>0 ? ((totalInput-totalDef)/totalInput*100).toFixed(2) : '100.00';
+            summaryGrid.innerHTML = `
+                <div class="summary-item"><div class="value">${totalInput.toLocaleString()}</div><div class="label">总投入数</div></div>
+                <div class="summary-item"><div class="value">${totalDef.toLocaleString()}</div><div class="label">总不良数</div></div>
+                <div class="summary-item"><div class="value">${grandYield}%</div><div class="label">综合直通率</div></div>
+                <div class="summary-item"><div class="value">${rows.length}</div><div class="label">机型数</div></div>
+                <div class="summary-item"><div class="value">${filtered.length}</div><div class="label">原始记录条数</div></div>
+            `;
+            let html = '<table><thead><tr><th>工段</th><th>机型</th><th>投入数</th><th>不良数</th><th>直通率</th><th>TOP1</th><th>TOP2</th><th>TOP3</th></tr></thead><tbody>';
+            rows.forEach(r=>{
+                const cls = r.yieldRate>=98?'badge-success':r.yieldRate>=90?'badge-warning':'badge-danger';
+                html+=`<tr><td><span class="section-name">${r.section}</span></td><td><b>${r.model}</b></td><td class="highlight-num">${r.totalInput.toLocaleString()}</td><td class="highlight-num">${r.totalDefects.toLocaleString()}</td><td><span class="badge ${cls}">${r.yieldRate.toFixed(2)}%</span></td><td>${r.top1?r.top1+' <small>('+r.top1Count+')</small>':'-'}</td><td>${r.top2?r.top2+' <small>('+r.top2Count+')</small>':'-'}</td><td>${r.top3?r.top3+' <small>('+r.top3Count+')</small>':'-'}</td></tr>`;
+            });
+            html+='</tbody></table>'; container.innerHTML=html;
+            renderCharts(rows);
+        }
+        function exportViewCSV() {
+            const range = getViewDateRange(); if(!range){ showToast('请先查询','error'); return; }
+            const sectionFilter = document.getElementById('viewSectionFilter').value;
+            const filtered = getDailyData().filter(d=>{
+                if(d.date<range.start||d.date>range.end) return false;
+                if(sectionFilter!=='all' && d.section!==sectionFilter) return false;
+                return true;
+            });
+            if(!filtered.length){ showToast('无数据可导出','error'); return; }
+            const groups = {};
+            filtered.forEach(d=>{
+                const key = d.section+'|||'+d.model;
+                if(!groups[key]) groups[key]={section:d.section, model:d.model, totalInput:0, totalDefects:0, defectMap:{}};
+                groups[key].totalInput+=d.inputQty; groups[key].totalDefects+=d.totalDefects;
+                d.defects.forEach(def=>{ groups[key].defectMap[def.reason]=(groups[key].defectMap[def.reason]||0)+def.count; });
+            });
+            const rows = Object.values(groups).map(g=>{
+                const sorted = Object.entries(g.defectMap).sort((a,b)=>b[1]-a[1]);
+                return {
+                    ...g,
+                    yieldRate: g.totalInput>0?((g.totalInput-g.totalDefects)/g.totalInput*100).toFixed(2):'100.00',
+                    top1:sorted[0]?sorted[0][0]+'('+sorted[0][1]+')':'',
+                    top2:sorted[1]?sorted[1][0]+'('+sorted[1][1]+')':'',
+                    top3:sorted[2]?sorted[2][0]+'('+sorted[2][1]+')':'',
+                };
+            });
+            let csv = '\uFEFF工段,机型,投入数,不良数,直通率,TOP1,TOP2,TOP3\n';
+            rows.forEach(r=>{ csv+=`${r.section},${r.model},${r.totalInput},${r.totalDefects},${r.yieldRate}%,${r.top1},${r.top2},${r.top3}\n`; });
+            const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+            const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`生产汇总_${range.label}.csv`; a.click();
+            showToast('📥 导出成功');
+        }
+
+        // ========== 机型/原因管理 ==========
+        function refreshModelList() {
+            const sec = document.getElementById('modelSectionSelect').value;
+            const models = getModels()[sec]||[];
+            const container = document.getElementById('modelListContainer');
+            if(!models.length){ container.innerHTML=`<div class="empty-state"><div class="icon">📭</div>「${sec}」暂无</div>`; }
+            else { container.innerHTML = models.map(m=>`<span class="tag removable" onclick="deleteModel('${sec}','${m}')">${m} ✕</span>`).join(' ')+`<div class="text-sm" style="margin-top:6px;">共 ${models.length} 个机型</div>`; }
+        }
+        function addModel() {
+            const sec = document.getElementById('modelSectionSelect').value;
+            const name = document.getElementById('newModelName').value.trim();
+            if(!name){ showToast('请输入名称','error'); return; }
+            const all = getModels();
+            if(all[sec].includes(name)){ showToast('已存在','error'); return; }
+            all[sec].push(name); all[sec].sort();
+            setStorage(STORAGE_KEY_MODELS, all);
+            document.getElementById('newModelName').value=''; refreshModelList(); showToast('✅ 已添加');
+        }
+        function deleteModel(sec, name) {
+            if(!confirm(`删除机型 ${name}？`)) return;
+            const all = getModels(); all[sec] = all[sec].filter(m=>m!==name);
+            setStorage(STORAGE_KEY_MODELS, all); refreshModelList(); showToast('已删除');
+        }
+        function refreshReasonTags() {
+            const reasons = getReasons();
+            document.getElementById('reasonTagsContainer').innerHTML = reasons.map(r=>`<span class="tag removable" onclick="deleteReason('${r}')">${r} ✕</span>`).join(' ')+`<div class="text-sm" style="width:100%;margin-top:4px;">共 ${reasons.length} 个</div>`;
+        }
+        function addReason() {
+            const name = document.getElementById('newReasonName').value.trim();
+            if(!name){ showToast('请输入原因','error'); return; }
+            const reasons = getReasons();
+            if(reasons.includes(name)){ showToast('已存在','error'); return; }
+            reasons.push(name); reasons.sort();
+            setStorage(STORAGE_KEY_REASONS, reasons);
+            document.getElementById('newReasonName').value=''; refreshReasonTags(); showToast('✅ 已添加');
+        }
+        function deleteReason(reason) {
+            const reasons = getReasons();
+            if(reasons.length<=1){ showToast('至少保留1个','error'); return; }
+            if(!confirm(`删除不良原因「${reason}」？`)) return;
+            const updated = reasons.filter(r=>r!==reason);
+            setStorage(STORAGE_KEY_REASONS, updated); refreshReasonTags(); showToast('已删除');
+        }
+
+        // 初始化
+        function init() {
+            getModels(); getReasons();
+            document.getElementById('entryDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('viewDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('defectRowsContainer').innerHTML = '';
+            updateDefectTotalHint();
+            refreshTodayEntries();
+            const yr = new Date().getFullYear();
+            const qSel = document.getElementById('viewQuarter');
+            qSel.innerHTML = '';
+            for(let y=yr-1; y<=yr+1; y++) for(const q of ['Q1','Q2','Q3','Q4']) qSel.innerHTML+=`<option value="${y}-${q}" ${y===yr&&q==='Q'+Math.ceil((new Date().getMonth()+1)/3)?'selected':''}>${y}年 ${q}</option>`;
+            const ySel = document.getElementById('viewYear');
+            ySel.innerHTML = '';
+            for(let y=yr-2; y<=yr+2; y++) ySel.innerHTML+=`<option value="${y}" ${y===yr?'selected':''}>${y}年</option>`;
+            updateDefectTotalHint();
+        }
+
+        window.addDefectRow = addDefectRow;
+        window.updateDefectTotalHint = updateDefectTotalHint;
+        window.submitEntry = submitEntry;
+        window.resetEntryForm = resetEntryForm;
+        window.deleteEntry = deleteEntry;
+        window.onGranularityChange = onGranularityChange;
+        window.refreshViewTable = refreshViewTable;
+        window.exportViewCSV = exportViewCSV;
+        window.addModel = addModel;
+        window.deleteModel = deleteModel;
+        window.refreshModelList = refreshModelList;
+        window.addReason = addReason;
+        window.deleteReason = deleteReason;
+        window.refreshReasonTags = refreshReasonTags;
+        window.switchTab = switchTab;
+
+        init();
+        console.log('✅ 生产统计工具已就绪（含DIP工段、图表数据标签）');
+    })();
+</script>
+</body>
+</html>
